@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { generateText } from "ai";
 import { createFederatedAnthropic, federatedFetch, federationIds } from "../claude-provider";
+import { LINE_SCATTERED, runTurn } from "../llm";
 
 const ids = { ANTHROPIC_FEDERATION_RULE_ID: "fdrl_1", ANTHROPIC_ORGANIZATION_ID: "org-1" };
 
@@ -68,11 +69,10 @@ describe("federationIds", () => {
 describe("createFederatedAnthropic", () => {
   afterEach(() => vi.unstubAllEnvs());
 
-  it("fails before any request when the federation ids are missing", () => {
+  it("fails the model call, before any fetch, when the federation ids are missing", async () => {
     const fetch = fakeApi();
-    expect(() =>
-      createFederatedAnthropic({ env: { ANTHROPIC_API_KEY: "sk-ant-x" }, identityToken: async () => "jwt", fetch }),
-    ).toThrow(/ANTHROPIC_FEDERATION_RULE_ID/);
+    const provider = createFederatedAnthropic({ env: { ANTHROPIC_API_KEY: "sk-ant-x" }, identityToken: async () => "jwt", fetch });
+    await expect(ask(provider)).rejects.toThrow(/ANTHROPIC_FEDERATION_RULE_ID/);
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -138,6 +138,23 @@ describe("federatedFetch", () => {
     expect(headers.has("x-api-key")).toBe(false);
   });
 
+  it("keeps a Request's own headers and sends a fresh copy on the retry", async () => {
+    const seen: string[] = [];
+    const base = vi.fn<typeof fetch>(async (input, init) => {
+      seen.push(`${new Headers(init?.headers).get("content-type")}|${await (input as Request).text()}`);
+      return new Response("{}", { status: seen.length === 1 ? 401 : 200 });
+    });
+    const wrapped = federatedFetch({ getToken: async () => "t", invalidate: () => {} }, base);
+
+    const request = new Request("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    });
+    expect((await wrapped(request)).status).toBe(200);
+    expect(seen).toEqual(["application/json|{}", "application/json|{}"]);
+  });
+
   it("gives up after one retry", async () => {
     const base = vi.fn<typeof fetch>(async () => new Response("{}", { status: 401 }));
     const invalidate = vi.fn();
@@ -146,5 +163,52 @@ describe("federatedFetch", () => {
     expect((await wrapped("https://api.anthropic.com/v1/messages")).status).toBe(401);
     expect(base).toHaveBeenCalledTimes(2);
     expect(invalidate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a chat turn when federation fails", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  async function turn(provider: ReturnType<typeof createFederatedAnthropic>) {
+    const logged: string[] = [];
+    for (const level of ["error", "warn", "log"] as const) {
+      vi.spyOn(console, level).mockImplementation((...args) => void logged.push(args.map(String).join(" ")));
+    }
+    let shown = "";
+    const reader = runTurn(
+      {
+        model: provider("claude-sonnet-5-5"),
+        effort: "medium",
+        systemPrompt: "You are Fragment.",
+        history: [{ role: "user", content: "Hello" }],
+        search: () => "",
+      },
+      { onDone: () => {} },
+    ).getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      shown += value;
+    }
+    return { shown, logged: logged.join("\n") };
+  }
+
+  it("ends in character when the federation ids are missing", async () => {
+    const fetch = fakeApi();
+    const { shown } = await turn(createFederatedAnthropic({ env: {}, identityToken: async () => "jwt", fetch }));
+    expect(shown).toContain(LINE_SCATTERED);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("ends in character when the exchange is refused, and never logs the Vercel token", async () => {
+    const api = vi.fn<typeof globalThis.fetch>(async (_url, init) =>
+      json({ error: "invalid_grant", error_description: "rule mismatch", echoed: String(init?.body) }, 401),
+    );
+    const { shown, logged } = await turn(
+      createFederatedAnthropic({ env: ids, identityToken: async () => "secret-vercel-jwt", fetch: api }),
+    );
+    expect(shown).toContain(LINE_SCATTERED);
+    expect(logged).toContain("invalid_grant");
+    expect(logged).not.toContain("secret-vercel-jwt");
   });
 });

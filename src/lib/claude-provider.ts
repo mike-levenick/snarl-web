@@ -53,7 +53,8 @@ export function federatedFetch(
   baseFetch: typeof fetch = globalThis.fetch,
 ): typeof fetch {
   const send = async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
-    const headers = new Headers(init?.headers);
+    const request = input instanceof Request ? input.clone() : input;
+    const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
     headers.delete("x-api-key");
     headers.set("authorization", `Bearer ${await tokens.getToken()}`);
     const betas = (headers.get("anthropic-beta") ?? "")
@@ -62,7 +63,7 @@ export function federatedFetch(
       .filter(Boolean);
     if (!betas.includes(OAUTH_BETA)) betas.push(OAUTH_BETA);
     headers.set("anthropic-beta", betas.join(","));
-    return baseFetch(input, { ...init, headers });
+    return baseFetch(request, { ...init, headers });
   };
 
   return async (input, init) => {
@@ -83,14 +84,23 @@ export function createFederatedAnthropic({
   identityToken: () => Promise<string>;
   fetch?: typeof globalThis.fetch;
 }): AnthropicProvider {
-  const tokens = new TokenCache(
-    oidcFederationProvider({
-      ...federationIds(env),
-      identityTokenProvider: identityToken,
-      baseURL: API_HOST,
-      fetch,
-    }),
-  );
+  // Built on the first request, not here, so missing IDs fail inside the
+  // model call, where the chat turn turns errors into an in-character line.
+  let cache: TokenCache | undefined;
+  const tokens = {
+    getToken: async () => {
+      cache ??= new TokenCache(
+        oidcFederationProvider({
+          ...federationIds(env),
+          identityTokenProvider: identityToken,
+          baseURL: API_HOST,
+          fetch,
+        }),
+      );
+      return cache.getToken();
+    },
+    invalidate: () => cache?.invalidate(),
+  };
   return createAnthropic({
     baseURL: `${API_HOST}/v1`,
     // A placeholder so the provider never falls back to ANTHROPIC_API_KEY;
