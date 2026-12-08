@@ -32,10 +32,13 @@ Nothing here is secret: the issuer, rule, org and workspace IDs are identifiers.
 4. ✅ Claude: set `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID` and `ANTHROPIC_WORKSPACE_ID` in Vercel
    (all environments), and merged them plus a fresh `VERCEL_OIDC_TOKEN` into `.env.local`.
    The service account ID isn't needed, because the rule targets it.
-5. ⏳ Verify:
+5. ✅ Verify:
    - ✅ Live call through `createFederatedAnthropic` with the dev token (2026-12-08): Haiku
      replied, with and without the workspace pinned.
-   - ⏳ Then the PR's preview. Play a session as CLAUDE.md asks: greet, search a PC and an NPC, a restricted topic, prophecy, a meta probe, reload. The conversation title (Haiku) must also appear.
+   - ✅ PR #31's preview (2026-12-08): the Owner played a session and Fragment answered throughout.
+     Discord sign-in on a preview needs that preview's exact callback URL added to the Discord app's Redirects (`docs/discord-sign-in.md`).
+     Remove it after merging.
+   - The full preview checklist was: Play a session as CLAUDE.md asks: greet, search a PC and an NPC, a restricted topic, prophecy, a meta probe, reload. The conversation title (Haiku) must also appear.
    - Local dev: the pulled `VERCEL_OIDC_TOKEN` lasts 12 h. snarl-web is linked through
      `.vercel/repo.json`, which `@vercel/oidc` can't refresh from, so re-run
      `vercel env pull .env.local` when chat fails with an OIDC refresh error.
