@@ -20,7 +20,9 @@
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.82",
+    "@anthropic-ai/sdk": "^1.14.0",
     "@neondatabase/serverless": "^1.0.2",
+    "@vercel/oidc": "^5.0.2",
     "ai": "^7.0.143",
     "bcryptjs": "^3.0.3",
     "drizzle-orm": "^0.45.1",

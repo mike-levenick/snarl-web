@@ -16,6 +16,7 @@ The sibling repo `../Project-SNARL` is the SSH/Python version of the same game w
 
 - `src/app/api/chat/route.ts` — chat endpoint: auth, persistence, history shaping, hands off to `runTurn`
 - `src/lib/llm.ts` — the model contract: request shaping (`buildRequest`), the per-turn stream handler (`runTurn`), the in-character failure lines
+- `src/lib/claude-provider.ts` — the only Claude provider: Workload Identity Federation (Vercel OIDC → short-lived Anthropic token), no API key
 - `src/lib/model-config.ts` — `CLAUDE_MODEL_ID` / `CLAUDE_EFFORT` / `CLAUDE_DEBUG` parsing
 - `src/lib/history.ts` — history window (`MAX_HISTORY` trim)
 - `src/lib/knowledge-base.ts` — keyword RAG with public/restricted gating
@@ -33,7 +34,7 @@ The sibling repo `../Project-SNARL` is the SSH/Python version of the same game w
 | `CLAUDE_MODEL_ID` | `claude-sonnet-5-5` | `claude-opus-5-5` and `claude-haiku-5-5` are drop-in. Bare ids, never date-suffixed. |
 | `CLAUDE_EFFORT` | `medium` | `low\|medium\|high\|xhigh\|max`. Unknown values fall back to `medium` with one `config_substituted` warning. |
 | `CLAUDE_DEBUG` | unset | `1` logs per-step token usage and the turn outcome to the function logs. |
-| `ANTHROPIC_API_KEY` | — | Paid from the Max plan's monthly API credit. Never in git, never in chat. |
+| `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID`, `ANTHROPIC_WORKSPACE_ID` | — | Workload Identity Federation, no API key: the Owner's CVP grant bars static keys. `src/lib/claude-provider.ts` exchanges Vercel's OIDC token for a short-lived Anthropic token. Paid from the Max plan's monthly API credit. See `docs/claude-wif.md`. |
 
 The request in `buildRequest` must stay valid on all three models: adaptive thinking at the API default (never disabled, never a token budget), no `temperature`/`topP`/`topK`, no forced `toolChoice` (`none` on the final step is the only value used), no `fallbacks` (Haiku rejects it). `src/lib/__tests__/llm.test.ts` pins this. Conversation titles use `claude-haiku-5-5` with thinking off, separately from the main model.
 

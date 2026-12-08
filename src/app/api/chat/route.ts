@@ -14,7 +14,7 @@ import {
   logError,
   runTurn,
 } from "@/lib/llm";
-import { anthropic } from "@ai-sdk/anthropic";
+import { anthropic } from "@/lib/claude-provider";
 import { createTextStreamResponse, generateText } from "ai";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
