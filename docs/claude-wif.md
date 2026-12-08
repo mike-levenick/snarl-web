@@ -42,4 +42,6 @@ Nothing here is secret: the issuer, rule, org and workspace IDs are identifiers.
    - Local dev: the pulled `VERCEL_OIDC_TOKEN` lasts 12 h. snarl-web is linked through
      `.vercel/repo.json`, which `@vercel/oidc` can't refresh from, so re-run
      `vercel env pull .env.local` when chat fails with an OIDC refresh error.
-6. ⏸ Merge; production switches on deploy. Then **you delete `snarl-web-vercel`** in the Console, and Claude removes `ANTHROPIC_API_KEY` from Vercel and `.env`/`.env.local`.
+6. ✅ **Merged** PR #31 (`7e73281`) on 2026-12-08. The Owner tested production, deleted the
+   `snarl-web-vercel` key in the Console, and removed the preview's Discord redirect. Claude
+   removed `ANTHROPIC_API_KEY` from Vercel and from `.env` and `.env.local`. No static Anthropic key remains.
